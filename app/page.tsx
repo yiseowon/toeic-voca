@@ -61,6 +61,7 @@ export default function Home() {
   const [revealed, setRevealed] = useState(false);
   const [options, setOptions] = useState<string[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [phonetic, setPhonetic] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "new" | "due" | "mastered">("all");
 
@@ -102,6 +103,17 @@ export default function Home() {
   }, [saved.activity]);
 
   const current = session ? words[session.ids[session.index] - 1] : null;
+
+  useEffect(() => {
+    if (!current) return;
+    const controller = new AbortController();
+    setPhonetic("");
+    fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(current.word)}`, { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : [])
+      .then((entries) => setPhonetic(entries?.[0]?.phonetic || entries?.[0]?.phonetics?.find((item: { text?: string }) => item.text)?.text || ""))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [current?.id]);
 
   const makeOptions = (word: Word) => {
     const answer = word.meanings.join(" · ");
@@ -162,6 +174,21 @@ export default function Home() {
     });
   };
 
+  const speak = (word: string) => {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encodeURIComponent(word)}`;
+    const audio = new Audio(url);
+    audio.play().catch(() => {
+      if (!("speechSynthesis" in window)) return;
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = "en-US";
+      utterance.rate = 0.82;
+      const english = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+      utterance.voice = english.find((voice) => /google us english/i.test(voice.name)) || english.find((voice) => /samantha|aria|daniel/i.test(voice.name)) || english[0] || null;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    });
+  };
+
   const advance = (rating: 0 | 1 | 2) => {
     if (!session || !current) return;
     schedule(current.id, rating);
@@ -192,15 +219,6 @@ export default function Home() {
     setSelected(index);
     const correct = options[index] === current.meanings.join(" · ");
     window.setTimeout(() => advance(correct ? 2 : 0), 650);
-  };
-
-  const speak = (word: string) => {
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = "en-US";
-    utterance.rate = 0.82;
-    speechSynthesis.speak(utterance);
   };
 
   useEffect(() => {
@@ -251,9 +269,11 @@ export default function Home() {
 
         <section className={`study-card ${revealed || isQuiz ? "is-open" : ""}`}>
           <span className="word-number">#{current.id} · {session.kind === "learn" ? "새 단어" : session.kind === "review" ? "복습" : "테스트"}</span>
-          <button className="word-button" onClick={() => speak(current.word)} aria-label={`${current.word} 발음 듣기`}>
-            {current.word}<span className="sound">소리</span>
-          </button>
+          <h1 className="word-button">{current.word}</h1>
+          <div className="pronunciation">
+            <span>{phonetic || "발음기호 확인 중"}</span>
+            <button onClick={() => speak(current.word)} aria-label={`${current.word} 발음 듣기`}>▶ 발음 듣기</button>
+          </div>
 
           {!isQuiz && !revealed && (
             <button className="reveal" onClick={() => setRevealed(true)}>뜻 확인 <kbd>Space</kbd></button>
@@ -281,7 +301,7 @@ export default function Home() {
             </div>
           )}
         </section>
-        <p className="keyboard-help">단어를 누르면 발음을 들을 수 있어요 · Esc로 종료</p>
+        <p className="keyboard-help">Space로 뜻 확인 · 숫자 키로 답변 · Esc로 종료</p>
       </main>
     );
   }
@@ -374,15 +394,15 @@ export default function Home() {
             {filteredWords.map((word) => {
               const record = saved.records[word.id];
               const status = !record ? "학습 전" : record.level >= 3 ? "장기 기억" : record.due <= today ? "복습 필요" : `${record.due.slice(5).replace('-','.')} 복습`;
-              return <button className="word-row" key={word.id} onClick={() => speak(word.word)}>
+              return <div className="word-row" key={word.id}>
                 <span className="row-id">{String(word.id).padStart(4,'0')}</span>
                 <strong>{word.word}</strong>
                 <span className="row-meaning">{word.meanings.join(" · ")}</span>
                 <span className={`row-status level-${record?.level || 0}`}>{status}</span>
-              </button>;
+              </div>;
             })}
           </div>
-          <p className="list-note">검색 결과는 최대 120개까지 표시됩니다. 단어를 누르면 발음을 들을 수 있어요.</p>
+          <p className="list-note">검색 결과는 최대 120개까지 표시됩니다.</p>
         </section>
       )}
 
