@@ -161,7 +161,9 @@ button.action-card:hover:not(:disabled) { transform: translateY(-4px); box-shado
 .progress-strip strong { font-size: 30px; letter-spacing: -.04em; }
 
 footer { min-height: 100px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+footer div { display: flex; align-items: center; gap: 20px; }
 footer a { color: var(--ink); font-weight: 800; text-decoration: none; }
+footer button { padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Study */
 .study-shell, .done-shell {

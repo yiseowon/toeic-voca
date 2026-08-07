@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import vocabData from "./vocab.json";
+import { scheduleNext } from "./scheduler.mjs";
 
 type Word = { id: number; word: string; meanings: string[] };
 type RecordState = {
@@ -11,6 +12,9 @@ type RecordState = {
   correct: number;
   lapses: number;
   last: string;
+  ease?: number;
+  interval?: number;
+  streak?: number;
 };
 type SavedState = {
   goal: number;
@@ -117,7 +121,12 @@ export default function Home() {
 
   const makeOptions = (word: Word) => {
     const answer = word.meanings.join(" · ");
-    const pool = shuffle(words.filter((w) => w.id !== word.id)).slice(0, 3);
+    const part = word.meanings[0]?.match(/^\(([^)]+)\)/)?.[1];
+    const candidates = words
+      .filter((item) => item.id !== word.id && item.meanings[0]?.startsWith(`(${part})`) && item.meanings.join(" · ") !== answer)
+      .sort((a, b) => Math.abs(a.id - word.id) - Math.abs(b.id - word.id))
+      .slice(0, 120);
+    const pool = shuffle(candidates.length >= 3 ? candidates : words.filter((item) => item.id !== word.id)).slice(0, 3);
     setOptions(shuffle([answer, ...pool.map((w) => w.meanings.join(" · "))]));
   };
 
@@ -152,26 +161,34 @@ export default function Home() {
 
   const schedule = (id: number, rating: 0 | 1 | 2) => {
     setSaved((state) => {
-      const old = state.records[id] || { level: 0, due: today, seen: 0, correct: 0, lapses: 0, last: "" };
-      const level = rating === 0 ? Math.max(0, old.level - 1) : Math.min(6, old.level + 1);
-      const intervals = [0, 1, 3, 7, 14, 30, 60];
-      const days = rating === 0 ? 0 : rating === 1 ? Math.max(1, Math.round((intervals[old.level] || 1) * 0.6)) : intervals[level];
+      const old = state.records[id] || { level: 0, due: today, seen: 0, correct: 0, lapses: 0, last: "", ease: 2.3, interval: 0, streak: 0 };
+      const next = scheduleNext(old, rating);
       return {
         ...state,
         records: {
           ...state.records,
           [id]: {
-            level,
-            due: addDays(days),
+            level: next.level,
+            due: addDays(next.interval),
             seen: old.seen + 1,
             correct: old.correct + (rating === 2 ? 1 : 0),
             lapses: old.lapses + (rating === 0 ? 1 : 0),
             last: today,
+            ease: next.ease,
+            interval: next.interval,
+            streak: next.streak,
           },
         },
         activity: state.activity.includes(today) ? state.activity : [...state.activity, today],
       };
     });
+  };
+
+  const resetProgress = () => {
+    if (!window.confirm("학습 기록과 복습 일정을 모두 초기화할까요? 이 작업은 되돌릴 수 없습니다.")) return;
+    setSaved({ goal: saved.goal, records: {}, activity: [] });
+    setSession(null);
+    setView("home");
   };
 
   const speak = (word: string) => {
@@ -406,7 +423,7 @@ export default function Home() {
         </section>
       )}
 
-      <footer><span>학습 기록은 이 기기에만 저장됩니다.</span><a href={SOURCE_URL} target="_blank" rel="noreferrer">원본 PDF 보기 ↗</a></footer>
+      <footer><span>학습 기록은 이 기기에만 저장됩니다.</span><div><button onClick={resetProgress}>진행 초기화</button><a href={SOURCE_URL} target="_blank" rel="noreferrer">원본 PDF 보기 ↗</a></div></footer>
     </main>
   );
 }
