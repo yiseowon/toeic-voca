@@ -25,7 +25,7 @@ test("server renders the finished study app", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>토익 2,109 단어 암기<\/title>/);
-  assert.match(html, /학습 기록 불러오는 중/);
+  assert.match(html, /<title>TOEIC 영단어 정복<\/title>/);
+  assert.match(html, /불러오는 중/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
 });

@@ -7,11 +7,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const host = incoming.get("host") || "localhost:3000";
   const protocol = incoming.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
   const image = `${protocol}://${host}/og.png`;
-  const title = "토익 2,109 단어 암기";
-  const description = "토익 빈출 2,109단어를 카드, 퀴즈, 간격 복습으로 끝까지 외우는 학습 도구";
+  const title = "TOEIC 영단어 정복";
+  const description = "카드 학습, 혼합 테스트, 간격 복습으로 2,109개 영단어를 완성하세요.";
   return {
     title,
     description,
+    icons: { icon: "/icons/toeic-card.png", apple: "/icons/toeic-card.png" },
     openGraph: { title, description, images: [{ url: image, width: 1536, height: 1024 }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
